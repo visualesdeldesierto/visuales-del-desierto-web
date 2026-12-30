@@ -4,7 +4,7 @@ import { controlarObras } from "/portales/seguimiento.mjs";
   "use strict";
   const els = {
     intro: document.querySelector("#intro"), start: document.querySelector("#start-button"),
-    retry: document.querySelector("#retry-button"),
+    retry: document.querySelector("#retry-button"), copy: document.querySelector("#intro-copy"),
     status: document.querySelector("#status-card"), statusText: document.querySelector("#status-text"),
     artwork: document.querySelector("#artwork-card"), scene: document.querySelector("#ar-scene")
   };
@@ -23,17 +23,6 @@ import { controlarObras } from "/portales/seguimiento.mjs";
     if (!navigator.mediaDevices?.getUserMedia) return "Abre este enlace en Safari o Chrome para permitir el uso de la cámara.";
     if (!window.isSecureContext && location.hostname !== "localhost") return "La cámara necesita una conexión HTTPS segura.";
     return "No pudimos iniciar la cámara. Revisa los permisos y vuelve a intentarlo.";
-  }
-
-  async function requestCameraPermission() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new DOMException("Camera API unavailable", "NotSupportedError");
-    }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
-      audio: false
-    });
-    stream.getTracks().forEach(track => track.stop());
   }
 
   function montarObra(obra, indice) {
@@ -67,7 +56,7 @@ import { controlarObras } from "/portales/seguimiento.mjs";
 
   function buscar() {
     els.artwork.hidden = true;
-    setStatus("Apunta al marco para abrir el portal");
+    setStatus("Apunta a cualquier marco");
   }
 
   function mostrar({ obra }) {
@@ -78,7 +67,9 @@ import { controlarObras } from "/portales/seguimiento.mjs";
   }
 
   function fallo(mensaje) {
-    setStatus(mensaje, "error");
+    if (els.intro.hidden) setStatus(mensaje, "error");
+    else els.copy.textContent = mensaje;
+    els.start.hidden = true;
     els.retry.hidden = false;
   }
 
@@ -95,43 +86,61 @@ import { controlarObras } from "/portales/seguimiento.mjs";
       maxTrack: 1, warmupTolerance: 4, missTolerance: 5
     });
     portales.push(...obras.map(montarObra));
-    els.start.disabled = false;
+    startExperience();
   }
 
-  async function startExperience() {
-    els.start.disabled = true;
-    els.retry.hidden = true;
-    setStatus("Solicitando cámara…");
+  function pedirGesto(mensaje) {
+    els.intro.hidden = false;
+    els.status.hidden = true;
+    els.copy.textContent = mensaje;
+    els.start.hidden = false;
+  }
+
+  function startExperience() {
+    if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+      fallo(cameraErrorMessage());
+      return;
+    }
+    els.copy.textContent = "Permite el uso de la cámara para abrir los portales.";
     try {
-      // Preparar la textura y habilitar reproducción dentro del gesto en iOS.
-      const video = portales[0].video;
-      const permiso = requestCameraPermission();
-      video.play().catch(() => {});
-      video.pause();
-      await permiso;
-      setStatus("Preparando reconocimiento…");
+      // MindAR solicita directamente la cámara trasera y comparte el flujo entre obras.
       const sistema = els.scene.systems["mindar-image-system"];
       sistema.start();
-      // La cámara interna de MindAR también necesita reproducción en línea.
-      sistema.video.muted = true;
-      sistema.video.playsInline = true;
-      sistema.video.play().catch(() => {
-        if (sistema.video.paused) fallo("No pudimos abrir la cámara. Vuelve a intentar.");
+      const camara = sistema.video;
+      camara.muted = true;
+      camara.playsInline = true;
+      let listo = false;
+      function avanzar() {
+        if (!listo || camara.paused || !els.retry.hidden) return;
+        els.intro.hidden = true;
+        buscar();
+      }
+      els.scene.addEventListener("arReady", () => {
+        listo = true;
+        controlarObras(portales, mostrar, buscar, setStatus);
+        avanzar();
+      }, { once: true });
+      function activarVista() {
+        els.start.hidden = true;
+        els.copy.textContent = "Preparando reconocimiento…";
+        camara.play().catch(() => {
+          if (camara.paused && els.retry.hidden) pedirGesto("Toca Activar cámara para continuar.");
+        });
+      }
+      camara.addEventListener("loadedmetadata", activarVista, { once: true });
+      els.start.addEventListener("click", activarVista);
+      camara.addEventListener("playing", () => {
+        els.start.hidden = true;
+        if (!els.intro.hidden) avanzar();
       });
     } catch (error) {
       fallo(cameraErrorMessage(error));
-      els.start.disabled = false;
     }
   }
 
-  els.start.disabled = true;
-  els.start.addEventListener("click", startExperience);
   els.retry.addEventListener("click", () => location.reload());
-  els.scene.addEventListener("arReady", () => {
-    controlarObras(portales, mostrar, buscar, setStatus);
-    els.intro.hidden = true;
-    buscar();
+  els.scene.addEventListener("arError", () => {
+    fallo("Revisa el permiso de cámara de este sitio en Safari o Chrome y vuelve a intentar.");
   });
-  els.scene.addEventListener("arError", event => fallo(cameraErrorMessage(event.detail?.error || event.detail)));
   configurar().catch(() => fallo("No se pudo preparar el portal. Comprueba la conexión y vuelve a intentar."));
 })();

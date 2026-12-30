@@ -45,7 +45,9 @@ El compilador sirve archivos en loopback, compara la geometría y el error absol
 
 El catálogo alimenta una escena y una sola obra visible a la vez. El primer video solicita precarga completa y los siguientes solicitan metadatos. El navegador decide cuánto almacenar. El plano centrado en el origen tiene ancho 1 y altura alto/ancho. El nodo efectos de cada ancla admite entidades A-Frame con coordenadas fuera de ±0.5 en X. Usa eventos de detección y pérdida del ancla y detén las animaciones al ocultar la pestaña.
 
-Entrar prepara la reproducción en línea silenciada. El reconocimiento confirmado inicia el bucle desde cero. MindAR filtra la pose con sus valores predeterminados y tolera cinco fallos consecutivos. La pérdida confirmada oculta y pausa. Al recuperar la obra comienza otra vez. El control de visibilidad cada 200 ms cubre eventos omitidos. Si el navegador bloquea la reproducción se puede tocar la pantalla.
+Un QR para la exposición abre /portales. Al cargar el catálogo, MindAR solicita la cámara trasera una sola vez por sesión. El visitante permite la cámara y apunta a cada obra en la misma pestaña. La interfaz solo muestra Activar cámara cuando el navegador exige un gesto. Si falla el permiso, ofrece instrucciones y reintento.
+
+El reconocimiento confirmado inicia el bucle en línea silenciado desde cero. MindAR filtra la pose con sus valores predeterminados y tolera cinco fallos consecutivos. La pérdida confirmada oculta y pausa. Al recuperar la obra comienza otra vez. El control de visibilidad cada 200 ms cubre eventos omitidos. Si el navegador bloquea la reproducción se puede tocar la pantalla.
 
 ### Validación digital
 

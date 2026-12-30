@@ -51,21 +51,23 @@ test('el catálogo vincula videos con láminas y un paquete de seguimiento', () 
   }
 });
 
-test('la cámara se solicita directamente desde el gesto de entrada', () => {
+test('la cámara se solicita al abrir la ruta y se comparte entre marcos', () => {
   const app = read('portales/app.js');
   const styles = read('portales/styles.css');
-  assert.match(app, /navigator\.mediaDevices\?\.getUserMedia/);
-  assert.ok(app.indexOf('const permiso = requestCameraPermission()') > app.indexOf('async function startExperience'));
-  assert.match(app, /await permiso;[\s\S]*mindar-image-system/);
+  assert.doesNotMatch(app, /\.getUserMedia\(/);
+  assert.equal(app.match(/sistema\.start\(\)/g)?.length, 1);
+  assert.match(app, /obras\.map\(montarObra\)[\s\S]*startExperience\(\);/);
+  assert.match(app, /arReady/);
   assert.doesNotMatch(app, /await resourceExists/);
   assert.match(styles, /\.panel[^}]*overflow-y:auto/);
   assert.match(styles, /@media \(max-height:650px\)/);
 });
 
-test('rutas absolutas, acceso por Entrar y reproducción automática inline', () => {
+test('rutas absolutas, acceso directo y reproducción automática inline', () => {
   const html = read('portales/index.html');
   const app = read('portales/app.js');
-  assert.match(html, /id="start-button"/);
+  assert.match(html, /id="start-button"[^>]+hidden/);
+  assert.doesNotMatch(html, />Entrar<|<form/);
   assert.doesNotMatch(html, /play-button|Reproducir obra/);
   assert.doesNotMatch(html, /(?:href|src)="\.\//);
   assert.match(app, /defaultMuted/);
