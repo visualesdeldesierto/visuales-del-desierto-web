@@ -1,0 +1,13 @@
+{
+  "targets": "/portales/assets/targets/fotogramas-v1.mind",
+  "obras": [
+    {
+      "id": "portal-01",
+      "titulo": "Umbral en movimiento",
+      "imagen": "/portales/assets/targets/portal-01-inicio.png",
+      "video": "/portales/assets/video/portal-01-web.mp4",
+      "ancho": 1920,
+      "alto": 1080
+    }
+  ]
+}

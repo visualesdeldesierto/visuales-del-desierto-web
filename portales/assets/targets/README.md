@@ -1,14 +1,7 @@
 # Objetivos de seguimiento
 
-## Objetivo activo
+El catálogo activo está en [obras.json](../../obras.json). El índice 0 de fotogramas-v1.mind corresponde a portal-01-inicio.png, la lámina completa de Portal 01. Imprimir en proporción 16:9 con QR aparte.
 
-- Fuente: `portal-01-cactus-target.png`
-- Compilado: `portal-01-cactus.mind`
-- Índice: `0`
-- Métricas: 4,786 puntos de coincidencia y 124 puntos de seguimiento
+El cactus y la mariposa se conservan para comparación en el historial del prototipo.
 
-## Respaldo
-
-La mariposa anterior se conserva como `portal-01-target.png` y `portal-01.mind` para comparación y recuperación.
-
-El QR permanece separado durante el prototipo. Integrarlo en la imagen cambiaría los rasgos del objetivo y dificultaría comparar el rendimiento del cactus con la referencia anterior.
+[Proceso de compilación, encuadre y pruebas](../../../docs/PORTALES.md)

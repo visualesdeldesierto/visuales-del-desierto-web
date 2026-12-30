@@ -37,55 +37,39 @@ test('Portales solicita no indexación en HTML y Vercel', () => {
   assert.ok(values.every(value => value.includes('noindex')));
 });
 
-test('la experiencia conserva carga diferida y manejo del marcador', () => {
-  const html = read('portales/index.html');
-  const app = read('portales/app.js');
-  assert.match(html, /preload="none"/);
-  assert.match(html, /data-src="\/portales\/assets\/video\/portal-01-web\.mp4"/);
-  assert.match(app, /targetFound/);
-  assert.match(app, /targetLost/);
-  assert.match(app, /\.pause\(\)/);
+test('el catálogo vincula videos con láminas y un paquete de seguimiento', () => {
+  const { targets, obras } = JSON.parse(read('portales/obras.json'));
+  assert.ok(obras.length);
+  assert.equal(new Set(obras.map(item => item.id)).size, obras.length);
+  assert.ok(fs.statSync(path.join(root, targets)).size > 100000);
+  for (const { imagen, video, ancho, alto } of obras) {
+    assert.match(imagen, /^\/portales\/assets\/targets\//);
+    assert.match(video, /^\/portales\/assets\/video\//);
+    assert.ok(fs.existsSync(path.join(root, video)));
+    const png = fs.readFileSync(path.join(root, imagen));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [ancho, alto]);
+  }
 });
 
 test('la cámara se solicita directamente desde el gesto de entrada', () => {
   const app = read('portales/app.js');
   const styles = read('portales/styles.css');
   assert.match(app, /navigator\.mediaDevices\?\.getUserMedia/);
-  assert.match(app, /await requestCameraPermission\(\);\s*await els\.scene\.systems\["mindar-image-system"\]\.start\(\)/);
+  assert.ok(app.indexOf('const permiso = requestCameraPermission()') > app.indexOf('async function startExperience'));
+  assert.match(app, /await permiso;[\s\S]*mindar-image-system/);
   assert.doesNotMatch(app, /await resourceExists/);
   assert.match(styles, /\.panel[^}]*overflow-y:auto/);
   assert.match(styles, /@media \(max-height:650px\)/);
 });
 
-test('los recursos cargan aunque Vercel sirva la ruta sin barra final', () => {
-  const html = read('portales/index.html');
-  for (const resource of [
-    '/portales/styles.css',
-    '/portales/app.js',
-    '/portales/assets/targets/portal-01-cactus.mind',
-    '/portales/assets/video/portal-01-web.mp4'
-  ]) assert.ok(html.includes(resource), resource);
-  assert.doesNotMatch(html, /(?:href|src|data-src)="\.\//);
-  assert.doesNotMatch(html, /imageTargetSrc: \.\//);
-});
-
-test('el video se pausa aunque el evento targetLost no llegue en iPhone', () => {
-  const app = read('portales/app.js');
-  assert.match(app, /els\.target\.object3D\?\.visible === true/);
-  assert.match(app, /!targetIsVisible && !els\.video\.paused/);
-  assert.match(app, /window\.setInterval\([\s\S]*?, 200\)/);
-  assert.match(app, /visibilitychange/);
-});
-
-test('la obra se reproduce automáticamente sin botón manual', () => {
+test('rutas absolutas, acceso por Entrar y reproducción automática inline', () => {
   const html = read('portales/index.html');
   const app = read('portales/app.js');
-  assert.doesNotMatch(html, /id="play-button"/);
-  assert.doesNotMatch(html, /Reproducir obra/);
-  assert.doesNotMatch(app, /toca para reproducir/);
-  assert.match(app, /els\.video\.defaultMuted = true/);
-  assert.match(app, /targetFound", playVideo/);
-  assert.match(app, /window\.setTimeout\(ensureVideoPlaying, delay\)/);
-  assert.match(app, /canplay/);
-  assert.match(app, /playbackPending/);
+  assert.match(html, /id="start-button"/);
+  assert.doesNotMatch(html, /play-button|Reproducir obra/);
+  assert.doesNotMatch(html, /(?:href|src)="\.\//);
+  assert.match(app, /defaultMuted/);
+  assert.match(app, /playsInline/);
+  assert.match(app, /preload = indice === 0/);
+  assert.match(app, /targetIndex: /);
 });

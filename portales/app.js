@@ -1,21 +1,14 @@
+import { controlarObras } from "/portales/seguimiento.mjs";
+
 (() => {
   "use strict";
   const els = {
     intro: document.querySelector("#intro"), start: document.querySelector("#start-button"),
     retry: document.querySelector("#retry-button"),
     status: document.querySelector("#status-card"), statusText: document.querySelector("#status-text"),
-    artwork: document.querySelector("#artwork-card"), scene: document.querySelector("#ar-scene"),
-    target: document.querySelector("#portal-target"), plane: document.querySelector("#portal-plane"),
-    video: document.querySelector("#portal-video")
+    artwork: document.querySelector("#artwork-card"), scene: document.querySelector("#ar-scene")
   };
-  let started = false;
-  let mediaPrepared = false;
-  let trackingWatchdog = null;
-  let targetVisible = false;
-  let playbackAttempt = 0;
-  let playbackRetryTimer = null;
-  let playbackPending = false;
-  const maxPlaybackAttempts = 6;
+  const portales = [];
 
   function setStatus(message, state = "info") {
     els.status.hidden = false;
@@ -43,123 +36,102 @@
     stream.getTracks().forEach(track => track.stop());
   }
 
-  function prepareVideo() {
-    if (mediaPrepared) return;
-    els.video.muted = true;
-    els.video.defaultMuted = true;
-    els.video.playsInline = true;
-    els.video.setAttribute("muted", "");
-    els.video.setAttribute("playsinline", "");
-    els.video.src = els.video.dataset.src;
-    els.video.load();
-    els.plane.setAttribute("material", "shader: flat; src: #portal-video; transparent: false");
-    mediaPrepared = true;
+  function montarObra(obra, indice) {
+    const video = document.createElement("video");
+    video.id = "video-" + obra.id;
+    video.muted = video.defaultMuted = video.playsInline = video.loop = true;
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
+    video.crossOrigin = "anonymous";
+    video.preload = indice === 0 ? "auto" : "metadata";
+    video.src = obra.video;
+    document.querySelector("a-assets").appendChild(video);
+
+    const ancla = document.createElement("a-entity");
+    ancla.id = obra.id;
+    ancla.setAttribute("mindar-image-target", "targetIndex: " + indice);
+    const plano = document.createElement("a-plane");
+    plano.setAttribute("visible", false);
+    plano.setAttribute("width", 1);
+    plano.setAttribute("height", obra.alto / obra.ancho);
+    plano.setAttribute("position", "0 0 0");
+    plano.setAttribute("material", "shader: flat; src: #" + video.id);
+    ancla.appendChild(plano);
+    // Los efectos se montan como hermanos del plano en coordenadas del marco.
+    const efectos = document.createElement("a-entity");
+    efectos.className = "efectos";
+    ancla.appendChild(efectos);
+    els.scene.appendChild(ancla);
+    return { obra, video, ancla, plano, efectos };
   }
 
-  function clearPlaybackRetry() {
-    if (playbackRetryTimer === null) return;
-    window.clearTimeout(playbackRetryTimer);
-    playbackRetryTimer = null;
-  }
-
-  async function ensureVideoPlaying() {
-    if (!targetVisible || playbackPending) return;
-    playbackPending = true;
-    prepareVideo();
-    setStatus("Portal encontrado · cargando obra…");
-    try {
-      await els.video.play();
-      if (!targetVisible) {
-        els.video.pause();
-        return;
-      }
-      playbackAttempt = 0;
-      clearPlaybackRetry();
-      els.artwork.hidden = false;
-      setStatus("Portal encontrado");
-    } catch {
-      if (!targetVisible) return;
-      playbackAttempt += 1;
-      if (playbackAttempt > maxPlaybackAttempts) {
-        setStatus("No pudimos iniciar la obra automáticamente. Desactiva el ahorro de datos e inténtalo de nuevo.", "error");
-        return;
-      }
-      setStatus("Portal encontrado · iniciando obra…");
-      const delay = Math.min(250 * (2 ** (playbackAttempt - 1)), 2000);
-      clearPlaybackRetry();
-      playbackRetryTimer = window.setTimeout(ensureVideoPlaying, delay);
-    } finally {
-      playbackPending = false;
-    }
-  }
-
-  function playVideo() {
-    targetVisible = true;
-    playbackAttempt = 0;
-    clearPlaybackRetry();
-    void ensureVideoPlaying();
-  }
-
-  function pauseVideo() {
-    targetVisible = false;
-    clearPlaybackRetry();
-    els.video.pause();
+  function buscar() {
     els.artwork.hidden = true;
-    if (started) setStatus("Buscando portal…");
+    setStatus("Apunta al marco para abrir el portal");
   }
 
-  function startTrackingWatchdog() {
-    if (trackingWatchdog !== null) window.clearInterval(trackingWatchdog);
-    trackingWatchdog = window.setInterval(() => {
-      const targetIsVisible = els.target.object3D?.visible === true;
-      if (started && !targetIsVisible && !els.video.paused) pauseVideo();
-    }, 200);
+  function mostrar({ obra }) {
+    els.artwork.querySelector(".eyebrow").textContent = obra.id.replace("-", " ");
+    els.artwork.querySelector("h2").textContent = obra.titulo;
+    els.artwork.hidden = false;
+    els.status.hidden = true;
+  }
+
+  function fallo(mensaje) {
+    setStatus(mensaje, "error");
+    els.retry.hidden = false;
+  }
+
+  async function configurar() {
+    const respuesta = await fetch("/portales/obras.json", { cache: "no-cache" });
+    if (!respuesta.ok) throw Error("Catálogo");
+    const { targets, obras } = await respuesta.json();
+    if (!obras.length || !window.AFRAME?.systems["mindar-image-system"]) throw Error("WebAR");
+    if (!els.scene.hasLoaded) {
+      await new Promise(resolve => els.scene.addEventListener("loaded", resolve, { once: true }));
+    }
+    els.scene.setAttribute("mindar-image", {
+      imageTargetSrc: targets, autoStart: false, uiLoading: "no", uiScanning: "no", uiError: "no",
+      maxTrack: 1, warmupTolerance: 4, missTolerance: 5
+    });
+    portales.push(...obras.map(montarObra));
+    els.start.disabled = false;
   }
 
   async function startExperience() {
     els.start.disabled = true;
     els.retry.hidden = true;
-    if (!window.isSecureContext && location.hostname !== "localhost") {
-      setStatus("La cámara necesita una conexión HTTPS segura.", "error");
-      els.start.disabled = false;
-      els.retry.hidden = false;
-      return;
-    }
     setStatus("Solicitando cámara…");
     try {
-      await requestCameraPermission();
-      await els.scene.systems["mindar-image-system"].start();
-      started = true;
-      startTrackingWatchdog();
-      els.intro.hidden = true;
-      setStatus("Buscando portal…");
+      // Preparar la textura y habilitar reproducción dentro del gesto en iOS.
+      const video = portales[0].video;
+      const permiso = requestCameraPermission();
+      video.play().catch(() => {});
+      video.pause();
+      await permiso;
+      setStatus("Preparando reconocimiento…");
+      const sistema = els.scene.systems["mindar-image-system"];
+      sistema.start();
+      // La cámara interna de MindAR también necesita reproducción en línea.
+      sistema.video.muted = true;
+      sistema.video.playsInline = true;
+      sistema.video.play().catch(() => {
+        if (sistema.video.paused) fallo("No pudimos abrir la cámara. Vuelve a intentar.");
+      });
     } catch (error) {
-      setStatus(cameraErrorMessage(error), "error");
+      fallo(cameraErrorMessage(error));
       els.start.disabled = false;
-      els.retry.hidden = false;
     }
   }
 
+  els.start.disabled = true;
   els.start.addEventListener("click", startExperience);
-  els.retry.addEventListener("click", startExperience);
-  els.target.addEventListener("targetFound", playVideo);
-  els.target.addEventListener("targetLost", pauseVideo);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) pauseVideo();
+  els.retry.addEventListener("click", () => location.reload());
+  els.scene.addEventListener("arReady", () => {
+    controlarObras(portales, mostrar, buscar, setStatus);
+    els.intro.hidden = true;
+    buscar();
   });
-  els.video.addEventListener("waiting", () => {
-    if (targetVisible) setStatus("Portal encontrado · cargando obra…");
-  });
-  els.video.addEventListener("canplay", () => {
-    if (targetVisible && els.video.paused) void ensureVideoPlaying();
-  });
-  els.video.addEventListener("playing", () => {
-    if (targetVisible) setStatus("Portal encontrado");
-    else els.video.pause();
-  });
-  els.video.addEventListener("error", () => setStatus("El video del Portal 01 aún no está disponible.", "error"));
-  els.scene.addEventListener("arError", event => {
-    setStatus(cameraErrorMessage(event.detail?.error || event.detail), "error");
-    els.retry.hidden = false;
-  });
+  els.scene.addEventListener("arError", event => fallo(cameraErrorMessage(event.detail?.error || event.detail)));
+  configurar().catch(() => fallo("No se pudo preparar el portal. Comprueba la conexión y vuelve a intentar."));
 })();
