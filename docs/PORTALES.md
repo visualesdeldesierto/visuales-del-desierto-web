@@ -4,6 +4,8 @@ Experiencia WebAR oculta de Visuales del Desierto.
 
 ## Acceso
 
+La entrada lleva la firma «Obed León x Visuales Del Desierto Presenta» y la versión blanca vertical del logotipo. Manual práctico 2023: violeta #9600FF, azul #009FE3, gris #3C3C3B y blanco #FFFFFF. Título en Roboto Mono Bold e instrucciones en Roboto. La imagen de inicio es una copia ligera del primer fotograma de la obra.
+
 - Ruta prevista: `https://visualesdeldesierto.com/portales`
 - No agregar enlaces desde portada, navegación ni pie de página.
 - No incluir la ruta en `sitemap.xml`.

@@ -68,7 +68,10 @@ import { controlarObras } from "/portales/seguimiento.mjs";
 
   function fallo(mensaje) {
     if (els.intro.hidden) setStatus(mensaje, "error");
-    else els.copy.textContent = mensaje;
+    else {
+      els.copy.textContent = mensaje;
+      els.start.after(els.retry);
+    }
     els.start.hidden = true;
     els.retry.hidden = false;
   }
@@ -101,7 +104,7 @@ import { controlarObras } from "/portales/seguimiento.mjs";
       fallo(cameraErrorMessage());
       return;
     }
-    els.copy.textContent = "Permite el uso de la cámara para abrir los portales.";
+    els.copy.textContent = "Permite el acceso a la cámara.";
     try {
       // MindAR solicita directamente la cámara trasera y comparte el flujo entre obras.
       const sistema = els.scene.systems["mindar-image-system"];
